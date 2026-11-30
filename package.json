@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-marginalia",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Marginalia: Ask side-channel questions about the main conversation or send prompts directly from the right sidebar.",
   "type": "module",
   "license": "MIT",

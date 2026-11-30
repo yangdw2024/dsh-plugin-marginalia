@@ -278,14 +278,14 @@ window.__ModuleLoader__.load({
       }
       .mg-user-bubble {
         max-width: 88%;
-        padding: 9px 14px;
+        padding: 10px 16px;
         border-radius: 18px;
-        background: var(--dsw-alias-bg-layer-2);
+        background: var(--dsw-specific-user-bubble, var(--dsw-alias-bg-layer-2));
         color: var(--dsw-alias-label-primary);
         white-space: pre-wrap;
         word-break: break-word;
-        font-size: 14px;
-        line-height: 1.55;
+        font-size: var(--dsh-content-font-size, 14px);
+        line-height: 1.6;
       }
       .mg-assistant-body {
         width: 100%;
@@ -423,21 +423,115 @@ window.__ModuleLoader__.load({
         border-color: var(--dsw-alias-state-error-primary);
       }
       .mg-composer {
-        padding: 8px 14px 14px;
+        padding: 4px 14px 12px;
         background: var(--dsw-alias-bg-base);
       }
       .mg-input-box {
+        position: relative;
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: 10px 12px;
-        border-radius: 18px;
-        border: 1px solid var(--dsw-alias-border-l1);
-        background: var(--dsw-alias-bg-layer-1);
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        gap: 10px;
+        padding: 12px 14px 10px;
+        border-radius: var(--dsw-radius-panel, 20px);
+        border: 1px solid var(--dsw-alias-border-l2);
+        background: var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-1));
+        box-shadow: var(--dsw-elevation-soft, 0 2px 10px rgba(0, 0, 0, 0.06));
+        font-size: var(--dsh-content-font-size, 14px);
       }
       .mg-input-box:focus-within {
         border-color: var(--dsw-alias-border-l2);
+      }
+      .mg-model-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+      }
+      .mg-model-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border: none;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        font-size: 12.5px;
+        font-weight: 500;
+        padding: 4px 8px;
+        border-radius: 8px;
+        cursor: pointer;
+        max-width: 190px;
+        transition: background-color 0.15s ease, color 0.15s ease;
+      }
+      .mg-model-btn:hover {
+        background: var(--dsw-alias-bg-layer-2);
+        color: var(--dsw-alias-label-primary);
+      }
+      .mg-model-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .mg-model-menu {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 8px);
+        width: 260px;
+        max-height: 320px;
+        overflow-y: auto;
+        padding: 6px;
+        border-radius: 14px;
+        background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1));
+        border: 1px solid var(--dsw-alias-border-l1);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+        z-index: 100;
+      }
+      .mg-model-group {
+        padding: 4px 8px 2px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--dsw-alias-label-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .mg-model-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border: none;
+        background: transparent;
+        color: var(--dsw-alias-label-primary);
+        font-size: 12.5px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        cursor: pointer;
+        text-align: left;
+      }
+      .mg-model-item:hover {
+        background: var(--dsw-alias-bg-layer-2);
+      }
+      .mg-model-item.is-selected {
+        color: var(--dsw-alias-brand-primary);
+        font-weight: 600;
+      }
+      .mg-effort-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 4px 8px 6px;
+      }
+      .mg-effort-pill {
+        border: 1px solid var(--dsw-alias-border-l1);
+        background: transparent;
+        color: var(--dsw-alias-label-secondary);
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .mg-effort-pill.is-selected {
+        border-color: var(--dsw-alias-brand-primary);
+        color: var(--dsw-alias-brand-primary);
       }
       .mg-quote-strip {
         display: flex;
@@ -983,10 +1077,62 @@ window.__ModuleLoader__.load({
           const [streaming, setStreaming] = React.useState(false);
           const [copiedId, setCopiedId] = React.useState(null);
           const [notice, setNotice] = React.useState(null);
+          const [catalog, setCatalog] = React.useState(null);
+          const [selectedModel, setSelectedModel] = React.useState(() => {
+            try {
+              const raw = window.localStorage.getItem('dsh.marginalia.model.v1');
+              return raw ? JSON.parse(raw) : null;
+            } catch {
+              return null;
+            }
+          });
+          const [modelMenuOpen, setModelMenuOpen] = React.useState(false);
 
           const abortRef = React.useRef(null);
           const scrollRef = React.useRef(null);
           const textareaRef = React.useRef(null);
+          const modelMenuRef = React.useRef(null);
+
+          React.useEffect(() => {
+            let cancelled = false;
+            const loadCatalog = async () => {
+              const fn = ctx.remote?.session?.modelCatalog;
+              if (typeof fn !== 'function') return;
+              try {
+                const res = await fn();
+                if (!cancelled && res) {
+                  setCatalog(res);
+                  setSelectedModel((curr) => curr || res.default || null);
+                }
+              } catch {
+                // Ignore catalog load failure; server falls back to session/default model.
+              }
+            };
+            loadCatalog();
+            return () => {
+              cancelled = true;
+            };
+          }, []);
+
+          React.useEffect(() => {
+            if (!modelMenuOpen) return;
+            const onDocDown = (e) => {
+              if (modelMenuRef.current && !modelMenuRef.current.contains(e.target)) {
+                setModelMenuOpen(false);
+              }
+            };
+            document.addEventListener('mousedown', onDocDown);
+            return () => document.removeEventListener('mousedown', onDocDown);
+          }, [modelMenuOpen]);
+
+          function chooseModel(next) {
+            setSelectedModel(next);
+            try {
+              window.localStorage.setItem('dsh.marginalia.model.v1', JSON.stringify(next));
+            } catch {
+              // Ignore storage error.
+            }
+          }
 
           React.useEffect(() => {
             const listener = (nextQuotes) => {
@@ -1128,6 +1274,7 @@ window.__ModuleLoader__.load({
                   quotes: activeQuotes,
                   includeContext,
                   history: priorHistory,
+                  model: selectedModel || undefined,
                 }),
                 signal: controller.signal,
               });
@@ -1486,47 +1633,162 @@ window.__ModuleLoader__.load({
                         : t('context.off')
                       : t('mode.main'),
                   ),
-                  streaming
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'mg-circle-btn is-stop',
-                          title: t('stop'),
-                          'aria-label': t('stop'),
-                          onClick: handleStop,
-                        },
-                        h(
-                          'svg',
-                          { width: 12, height: 12, viewBox: '0 0 12 12', fill: 'currentColor' },
-                          h('rect', { x: 2, y: 2, width: 8, height: 8, rx: 1.5 }),
-                        ),
-                      )
-                    : h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'mg-circle-btn',
-                          title: t('send'),
-                          'aria-label': t('send'),
-                          disabled: !draft.trim() && quotes.length === 0,
-                          onClick: () => handleSubmit(),
-                        },
-                        h(
-                          'svg',
+                  h(
+                    'div',
+                    { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+                    mode === 'side' && catalog && Array.isArray(catalog.groups) && catalog.groups.length > 0
+                      ? h(
+                          'div',
+                          { className: 'mg-model-wrap', ref: modelMenuRef },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'mg-model-btn',
+                              onClick: () => setModelMenuOpen((v) => !v),
+                            },
+                            h(
+                              'span',
+                              { className: 'mg-model-name' },
+                              (() => {
+                                const grp = catalog.groups.find((g) => g.id === selectedModel?.provider);
+                                const mod = grp?.models?.find((m) => m.id === selectedModel?.model);
+                                const name = mod?.name || selectedModel?.model || 'Model';
+                                return selectedModel?.reasoningEffort
+                                  ? name + ' · ' + selectedModel.reasoningEffort
+                                  : name;
+                              })(),
+                            ),
+                            h(
+                              'svg',
+                              {
+                                width: 12,
+                                height: 12,
+                                viewBox: '0 0 24 24',
+                                fill: 'none',
+                                stroke: 'currentColor',
+                                strokeWidth: 2,
+                                strokeLinecap: 'round',
+                                strokeLinejoin: 'round',
+                              },
+                              h('path', { d: 'M6 9l6 6 6-6' }),
+                            ),
+                          ),
+                          modelMenuOpen
+                            ? h(
+                                'div',
+                                { className: 'mg-model-menu' },
+                                catalog.groups.map((grp) =>
+                                  h(
+                                    'div',
+                                    { key: grp.id },
+                                    h('div', { className: 'mg-model-group' }, grp.name || grp.id),
+                                    (grp.models || []).map((mod) => {
+                                      const isSel =
+                                        selectedModel?.provider === grp.id &&
+                                        selectedModel?.model === mod.id;
+                                      const efforts = mod.reasoning?.efforts || [];
+                                      return h(
+                                        'div',
+                                        { key: mod.id },
+                                        h(
+                                          'button',
+                                          {
+                                            type: 'button',
+                                            className: 'mg-model-item' + (isSel ? ' is-selected' : ''),
+                                            onClick: () => {
+                                              chooseModel({
+                                                provider: grp.id,
+                                                model: mod.id,
+                                                ...(mod.reasoning?.defaultEffort
+                                                  ? { reasoningEffort: mod.reasoning.defaultEffort }
+                                                  : {}),
+                                              });
+                                              if (efforts.length === 0) setModelMenuOpen(false);
+                                            },
+                                          },
+                                          h('span', null, mod.name || mod.id),
+                                          isSel ? h('span', null, '✓') : null,
+                                        ),
+                                        isSel && efforts.length > 0
+                                          ? h(
+                                              'div',
+                                              { className: 'mg-effort-row' },
+                                              efforts.map((eff) =>
+                                                h(
+                                                  'button',
+                                                  {
+                                                    key: eff.id,
+                                                    type: 'button',
+                                                    className:
+                                                      'mg-effort-pill' +
+                                                      (selectedModel?.reasoningEffort === eff.id
+                                                        ? ' is-selected'
+                                                        : ''),
+                                                    onClick: () => {
+                                                      chooseModel({
+                                                        provider: grp.id,
+                                                        model: mod.id,
+                                                        reasoningEffort: eff.id,
+                                                      });
+                                                      setModelMenuOpen(false);
+                                                    },
+                                                  },
+                                                  eff.name || eff.id,
+                                                ),
+                                              ),
+                                            )
+                                          : null,
+                                      );
+                                    }),
+                                  ),
+                                ),
+                              )
+                            : null,
+                        )
+                      : null,
+                    streaming
+                      ? h(
+                          'button',
                           {
-                            width: 15,
-                            height: 15,
-                            viewBox: '0 0 24 24',
-                            fill: 'none',
-                            stroke: 'currentColor',
-                            strokeWidth: 2.3,
-                            strokeLinecap: 'round',
-                            strokeLinejoin: 'round',
+                            type: 'button',
+                            className: 'mg-circle-btn is-stop',
+                            title: t('stop'),
+                            'aria-label': t('stop'),
+                            onClick: handleStop,
                           },
-                          h('path', { d: 'M12 19V5M5 12l7-7 7 7' }),
+                          h(
+                            'svg',
+                            { width: 12, height: 12, viewBox: '0 0 12 12', fill: 'currentColor' },
+                            h('rect', { x: 2, y: 2, width: 8, height: 8, rx: 1.5 }),
+                          ),
+                        )
+                      : h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'mg-circle-btn',
+                            title: t('send'),
+                            'aria-label': t('send'),
+                            disabled: !draft.trim() && quotes.length === 0,
+                            onClick: () => handleSubmit(),
+                          },
+                          h(
+                            'svg',
+                            {
+                              width: 15,
+                              height: 15,
+                              viewBox: '0 0 24 24',
+                              fill: 'none',
+                              stroke: 'currentColor',
+                              strokeWidth: 2.3,
+                              strokeLinecap: 'round',
+                              strokeLinejoin: 'round',
+                            },
+                            h('path', { d: 'M12 19V5M5 12l7-7 7 7' }),
+                          ),
                         ),
-                      ),
+                  ),
                 ),
               ),
             ),

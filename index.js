@@ -99,6 +99,14 @@ export function apply(ctx) {
         const rawQuotes = Array.isArray(body?.quotes)
           ? body.quotes.filter((q) => typeof q === 'string' && q.trim()).map((q) => q.trim().slice(0, 4000))
           : [];
+        const requestedModel =
+          body?.model && typeof body.model === 'object' && body.model.provider && body.model.model
+            ? {
+                provider: String(body.model.provider),
+                model: String(body.model.model),
+                ...(body.model.reasoningEffort ? { reasoningEffort: String(body.model.reasoningEffort) } : {}),
+              }
+            : undefined;
 
         if (!question && rawQuotes.length === 0) {
           return Response.json({ error: 'Question is required' }, { status: 400 });
@@ -130,6 +138,10 @@ export function apply(ctx) {
               }
             }
           }
+        }
+
+        if (requestedModel) {
+          modelConfig = requestedModel;
         }
 
         if (!modelConfig?.provider || !modelConfig?.model) {
