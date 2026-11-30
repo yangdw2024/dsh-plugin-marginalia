@@ -35,15 +35,15 @@
       "license": "MIT",
       "versions": [
         {
-          "version": "0.3.1",
-          "publishTimestamp": 1796030300000,
+          "version": "0.3.2",
+          "publishTimestamp": 1796030600000,
           "engines": {
             "dsh": ">=0.2.0"
           },
           "source": {
             "kind": "npm",
             "package": "dsh-plugin-marginalia",
-            "version": "0.3.1"
+            "version": "0.3.2"
           }
         }
       ]

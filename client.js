@@ -227,7 +227,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'remote', 'sessions'],
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'remote', 'remote.session', 'sessions'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register('marginalia', { en, zh }), 'marginalia: locale');
         const t = ctx.locale.bind('marginalia');
