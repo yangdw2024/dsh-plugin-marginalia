@@ -3,9 +3,9 @@ import { randomUUID } from 'node:crypto';
 /**
  * Host plugin for Marginalia:
  * 1. Creates isolated side-chat sessions (`marginalia-<uuid>`) with the active conversation's
- *    working directory and without attaching them to any left-sidebar workspace.
- * 2. Dynamically injects the live main-conversation transcript into the side-chat's system prompt
- *    on every step so side questions always see up-to-date context without cluttering the thread.
+ *    working directory, model, and approval policy without attaching to any left-sidebar workspace.
+ * 2. Dynamically injects the live main-conversation transcript into the side-chat's prompt
+ *    synchronously (`interpolate: false`) on every step.
  */
 export const inject = [
   'connection',
@@ -85,13 +85,15 @@ function formatColdRecordsTranscript(records) {
 
 export function apply(ctx) {
   const sideToMain = new Map();
-  const contextSections = new Map();
+  const cachedTranscripts = new Map();
+  const contextDisposers = new Map();
 
-  async function resolveMainTranscript(mainSessionId, signal) {
-    if (!mainSessionId) return '';
+  async function warmColdTranscript(mainSessionId, signal) {
+    if (!mainSessionId) return;
     const live = ctx.sessions.get(mainSessionId);
     if (live) {
-      return formatMessagesTranscript(live.deriveMessages());
+      cachedTranscripts.set(mainSessionId, formatMessagesTranscript(live.deriveMessages()));
+      return;
     }
     try {
       const page = await ctx.sessionController.events(
@@ -99,12 +101,22 @@ export function apply(ctx) {
         signal,
       );
       if (Array.isArray(page?.records)) {
-        return formatColdRecordsTranscript(page.records);
+        cachedTranscripts.set(mainSessionId, formatColdRecordsTranscript(page.records));
       }
     } catch {
-      // Ignore cold read failure.
+      // Best-effort cold warm.
     }
-    return '';
+  }
+
+  function getMainTranscriptSync(mainSessionId) {
+    if (!mainSessionId) return '';
+    const live = ctx.sessions.get(mainSessionId);
+    if (live) {
+      const text = formatMessagesTranscript(live.deriveMessages());
+      cachedTranscripts.set(mainSessionId, text);
+      return text;
+    }
+    return cachedTranscripts.get(mainSessionId) || '';
   }
 
   async function resolveMainCwd(mainSessionId, signal) {
@@ -130,19 +142,27 @@ export function apply(ctx) {
 
   function attachContextToAgent(agent) {
     if (!agent?.id || !String(agent.id).startsWith('marginalia-')) return;
-    if (contextSections.has(agent.id)) return;
-    const disposeSection = agent.ctx.systemPrompt.section({
+    if (contextDisposers.has(agent.id)) return;
+    const register =
+      typeof agent.ctx?.systemPrompt?.context === 'function'
+        ? agent.ctx.systemPrompt.context.bind(agent.ctx.systemPrompt)
+        : agent.ctx?.systemPrompt?.section?.bind(agent.ctx.systemPrompt);
+    if (!register) return;
+
+    const dispose = register({
       name: 'marginalia-main-context',
-      order: 45,
-      text: async (assembleCtx) => {
+      order: 250,
+      interpolate: false,
+      required: true,
+      text: () => {
         const mainSessionId = sideToMain.get(agent.id);
-        if (!mainSessionId) return '';
-        const transcript = await resolveMainTranscript(mainSessionId, assembleCtx?.signal);
         const header = [
           'You are running inside Marginalia, a side-channel conversation docked in the right sidebar of DeepSeek Harness.',
           'The user is asking side questions alongside their active main conversation without cluttering the main thread.',
           'Answer directly and concisely in the user\'s language.',
         ].join(' ');
+        if (!mainSessionId) return header;
+        const transcript = getMainTranscriptSync(mainSessionId);
         if (!transcript) return header;
         return (
           header +
@@ -152,7 +172,7 @@ export function apply(ctx) {
         );
       },
     });
-    contextSections.set(agent.id, disposeSection);
+    contextDisposers.set(agent.id, dispose);
   }
 
   ctx.effect(() => {
@@ -163,9 +183,9 @@ export function apply(ctx) {
       attachContextToAgent(agent);
     });
     const offDisposed = ctx.on('agent/disposed', ({ agent }) => {
-      const dispose = contextSections.get(agent.id);
+      const dispose = contextDisposers.get(agent.id);
       if (dispose) {
-        contextSections.delete(agent.id);
+        contextDisposers.delete(agent.id);
         try {
           dispose();
         } catch {
@@ -176,14 +196,14 @@ export function apply(ctx) {
     return () => {
       offCreated();
       offDisposed();
-      for (const dispose of contextSections.values()) {
+      for (const dispose of contextDisposers.values()) {
         try {
           dispose();
         } catch {
           // Ignore teardown error.
         }
       }
-      contextSections.clear();
+      contextDisposers.clear();
     };
   }, 'dsh-plugin-marginalia: context-sections');
 
@@ -202,6 +222,7 @@ export function apply(ctx) {
 
         const mainSessionId = typeof body?.mainSessionId === 'string' ? body.mainSessionId.trim() : '';
         const cwd = await resolveMainCwd(mainSessionId, request.signal);
+        await warmColdTranscript(mainSessionId, request.signal);
         const sideId = `marginalia-${randomUUID()}`;
 
         try {
@@ -222,6 +243,36 @@ export function apply(ctx) {
         const liveAgent = ctx.agents.get(sideId);
         if (liveAgent) {
           attachContextToAgent(liveAgent);
+        }
+
+        // Inherit current model and approval policy from the main session when available.
+        if (mainSessionId) {
+          const mainAgent = ctx.agents.get(mainSessionId);
+          const mainModel = mainAgent?.model?.current?.();
+          if (mainModel?.provider && mainModel?.model) {
+            try {
+              await ctx.sessionController.selectModel({
+                sessionId: sideId,
+                provider: mainModel.provider,
+                model: mainModel.model,
+                ...(mainModel.reasoningEffort ? { reasoningEffort: mainModel.reasoningEffort } : {}),
+              });
+            } catch {
+              // Best-effort model sync.
+            }
+          }
+          const mainSession = ctx.sessions.get(mainSessionId);
+          const approval = ctx.get('approval');
+          if (mainSession && liveAgent && approval?.overrideOf && approval?.setPolicy) {
+            try {
+              const policy = approval.overrideOf(mainSession);
+              if (policy !== undefined) {
+                approval.setPolicy(liveAgent, policy);
+              }
+            } catch {
+              // Best-effort policy sync.
+            }
+          }
         }
 
         // Seed one empty completed turn so the session is non-blank (keeps the
@@ -253,6 +304,7 @@ export function apply(ctx) {
           return Response.json({ ok: false }, { status: 400 });
         }
         sideToMain.set(sideSessionId, mainSessionId);
+        await warmColdTranscript(mainSessionId, request.signal);
         const liveAgent = ctx.agents.get(sideSessionId);
         if (liveAgent) {
           attachContextToAgent(liveAgent);
