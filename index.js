@@ -96,8 +96,11 @@ export function apply(ctx) {
         const question = typeof body?.question === 'string' ? body.question.trim() : '';
         const includeContext = body?.includeContext !== false;
         const rawHistory = Array.isArray(body?.history) ? body.history : [];
+        const rawQuotes = Array.isArray(body?.quotes)
+          ? body.quotes.filter((q) => typeof q === 'string' && q.trim()).map((q) => q.trim().slice(0, 4000))
+          : [];
 
-        if (!question) {
+        if (!question && rawQuotes.length === 0) {
           return Response.json({ error: 'Question is required' }, { status: 400 });
         }
 
@@ -166,9 +169,16 @@ export function apply(ctx) {
             content: [{ type: 'text', text }],
           });
         }
+        const userText =
+          rawQuotes.length > 0
+            ? rawQuotes.map((q, i) => `> [Selected excerpt ${i + 1}]\n> ${q.replace(/\n/g, '\n> ')}`).join('\n\n') +
+              '\n\n' +
+              (question || 'Please explain the selected excerpt(s).')
+            : question;
+
         messages.push({
           role: 'user',
-          content: [{ type: 'text', text: question }],
+          content: [{ type: 'text', text: userText }],
         });
 
         let prepared;
