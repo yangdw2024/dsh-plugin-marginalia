@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
 
     const PLUGIN_ID = 'dsh-plugin-marginalia';
     const TAB_KIND = 'marginalia';
-    const SIDE_SESSION_PREFIX = 'dsh.marginalia.side.v1.';
+    const SIDE_SESSION_PREFIX = 'dsh.marginalia.side.v2.';
 
     const en = {
       'tab.title': 'Side Chat',
@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
       'header.tooltip': 'Open Side Chat (Marginalia)',
       'sel.addToChat': 'Add to chat',
       'sel.askSide': 'Ask in side chat',
-      'bar.label': 'Side Chat · Inherits main context',
+      'bar.label': 'Side Chat · Synced with main conversation',
       'newChat': 'New side chat',
       'loading': 'Starting side chat…',
       'error.prefix': 'Unable to start side chat: ',
@@ -25,11 +25,11 @@ window.__ModuleLoader__.load({
     const zh = {
       'tab.title': '旁注对话',
       'guide.title': '旁注对话 Marginalia',
-      'guide.description': '在右侧边栏开启原生级完整子对话（支持文件、技能、模型与权限）',
+      'guide.description': '在右侧边栏开启原生级独立侧边对话（不污染左侧栏，支持文件/技能/模型/权限）',
       'header.tooltip': '打开旁注对话 (Marginalia)',
       'sel.addToChat': '添加到对话',
       'sel.askSide': '在侧边聊天中提问',
-      'bar.label': '旁注对话 · 已继承主对话上下文',
+      'bar.label': '旁注对话 · 已同步主对话实时上下文',
       'newChat': '新旁注对话',
       'loading': '正在开启旁注对话…',
       'error.prefix': '无法开启旁注对话：',
@@ -37,6 +37,9 @@ window.__ModuleLoader__.load({
     };
 
     const CSS = `
+      [data-row-key^="session:marginalia-"] {
+        display: none !important;
+      }
       .mg-header-btn {
         display: inline-flex;
         align-items: center;
@@ -181,7 +184,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function insertTextIntoComposer(editorEl, text) {
+    function insertTextFallback(editorEl, text) {
       if (!editorEl || !text) return false;
       editorEl.focus();
       try {
@@ -195,12 +198,7 @@ window.__ModuleLoader__.load({
         editorEl.dispatchEvent(pasteEv);
         return true;
       } catch {
-        try {
-          document.execCommand('insertText', false, text);
-          return true;
-        } catch {
-          return false;
-        }
+        return false;
       }
     }
 
@@ -226,17 +224,53 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function isMarginaliaId(id) {
+      return typeof id === 'string' && id.startsWith('marginalia-');
+    }
+
     return {
-      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'remote', 'remote.session', 'sessions'],
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'sessions'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register('marginalia', { en, zh }), 'marginalia: locale');
         const t = ctx.locale.bind('marginalia');
 
+        // Keep marginalia-* sessions out of the left sidebar tree while retaining byId metadata.
+        ctx.effect(() => {
+          const listStore = ctx.sessions?.list;
+          if (!listStore || typeof listStore.set !== 'function' || typeof listStore.getSnapshot !== 'function') {
+            return;
+          }
+          const origSet = listStore.set.bind(listStore);
+          const filterState = (state) => {
+            if (!state || !Array.isArray(state.ids) || !state.ids.some(isMarginaliaId)) {
+              return state;
+            }
+            return {
+              ...state,
+              ids: state.ids.filter((id) => !isMarginaliaId(id)),
+            };
+          };
+          listStore.set = (next) => origSet(filterState(next));
+          const current = listStore.getSnapshot();
+          const filtered = filterState(current);
+          if (filtered !== current) {
+            origSet(filtered);
+          }
+          return () => {
+            listStore.set = origSet;
+          };
+        }, 'marginalia: hide-from-left-sidebar');
+
+        const inputActionsBySession = new Map();
+        const activeSideByMain = new Map();
         let pendingQuote = '';
+        let pendingTargetMainId = '';
         const quoteListeners = new Set();
-        function queueQuote(text) {
+
+        function queueSideQuote(mainId, text) {
           pendingQuote = text;
-          for (const fn of quoteListeners) fn(text);
+          pendingTargetMainId = mainId || '';
+          for (const fn of quoteListeners) fn();
         }
 
         ctx.effect(() => {
@@ -270,6 +304,21 @@ window.__ModuleLoader__.load({
           'marginalia: tab-type',
         );
 
+        function InputActionsCollector(props) {
+          const sid = props?.sessionId;
+          const actions = props?.inputActions;
+          React.useEffect(() => {
+            if (!sid || !actions) return;
+            inputActionsBySession.set(sid, actions);
+            return () => {
+              if (inputActionsBySession.get(sid) === actions) {
+                inputActionsBySession.delete(sid);
+              }
+            };
+          }, [sid, actions]);
+          return null;
+        }
+
         function SelectionFloatingBar() {
           const [, setTick] = React.useState(0);
           const [sel, setSel] = React.useState(null);
@@ -301,6 +350,12 @@ window.__ModuleLoader__.load({
                 setSel(null);
                 return;
               }
+              const convEl = anchorEl.closest('[data-conversation-session]');
+              const mainSessionId = convEl?.getAttribute('data-conversation-session') || '';
+              if (!mainSessionId || isMarginaliaId(mainSessionId)) {
+                setSel(null);
+                return;
+              }
               const range = s.getRangeAt(0);
               const rect = range.getBoundingClientRect();
               if (!rect || (rect.width === 0 && rect.height === 0)) {
@@ -309,7 +364,7 @@ window.__ModuleLoader__.load({
               }
               const left = Math.min(Math.max(rect.left + rect.width / 2, 130), window.innerWidth - 130);
               const top = Math.max(rect.top - 8, 48);
-              setSel({ text, left, top });
+              setSel({ text, left, top, mainSessionId });
             };
 
             const onMouseUp = () => window.setTimeout(updateSelection, 10);
@@ -341,11 +396,11 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 className: 'mg-sel-btn',
                 onClick: () => {
-                  const quoted = '> ' + sel.text.replace(/\n/g, '\n> ') + '\n\n';
-                  const editors = Array.from(document.querySelectorAll('[contenteditable="true"]'));
-                  const mainEditor = editors.find((el) => !el.closest('[data-marginalia-root]'));
-                  if (!insertTextIntoComposer(mainEditor, quoted)) {
-                    navigator.clipboard?.writeText(quoted).catch(() => {});
+                  const mainActions = inputActionsBySession.get(sel.mainSessionId);
+                  if (!mainActions || typeof mainActions.insertQuote !== 'function' || !mainActions.insertQuote(sel.text)) {
+                    const editors = Array.from(document.querySelectorAll('[contenteditable="true"]'));
+                    const mainEditor = editors.find((el) => !el.closest('[data-marginalia-root]'));
+                    insertTextFallback(mainEditor, '> ' + sel.text.replace(/\n/g, '\n> ') + '\n\n');
                   }
                   window.getSelection()?.removeAllRanges();
                   setSel(null);
@@ -360,7 +415,7 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 className: 'mg-sel-btn',
                 onClick: () => {
-                  queueQuote(sel.text);
+                  queueSideQuote(sel.mainSessionId, sel.text);
                   window.getSelection()?.removeAllRanges();
                   setSel(null);
                   ctx.sidebarRight.openTab(TAB_KIND);
@@ -403,35 +458,46 @@ window.__ModuleLoader__.load({
           const [retryNonce, setRetryNonce] = React.useState(0);
           const rootRef = React.useRef(null);
 
-          const flushPendingQuote = React.useCallback(() => {
-            if (!pendingQuote || !rootRef.current) return;
+          const flushPendingQuote = React.useCallback((sideId) => {
+            if (!pendingQuote || !sideId) return;
+            if (pendingTargetMainId && mainSessionId && pendingTargetMainId !== mainSessionId) return;
             const text = pendingQuote;
             let attempts = 0;
             const tryInsert = () => {
+              const actions = inputActionsBySession.get(sideId);
+              if (actions && typeof actions.insertQuote === 'function') {
+                if (actions.insertQuote(text)) {
+                  pendingQuote = '';
+                  pendingTargetMainId = '';
+                  const editor = rootRef.current?.querySelector('[contenteditable="true"]');
+                  editor?.focus();
+                  return;
+                }
+              }
               const editor = rootRef.current?.querySelector('[contenteditable="true"]');
-              if (editor) {
+              if (editor && attempts >= 10) {
                 pendingQuote = '';
-                const quoted = '> ' + text.replace(/\n/g, '\n> ') + '\n\n';
-                insertTextIntoComposer(editor, quoted);
+                pendingTargetMainId = '';
+                insertTextFallback(editor, '> ' + text.replace(/\n/g, '\n> ') + '\n\n');
                 return;
               }
-              if (++attempts < 20) {
-                window.setTimeout(tryInsert, 80);
+              if (++attempts < 25) {
+                window.setTimeout(tryInsert, 60);
               }
             };
-            window.setTimeout(tryInsert, 60);
-          }, []);
+            window.setTimeout(tryInsert, 30);
+          }, [mainSessionId]);
 
           React.useEffect(() => {
             const onQuote = () => {
-              if (sideRef) flushPendingQuote();
+              if (sideRef?.sessionId) flushPendingQuote(sideRef.sessionId);
             };
             quoteListeners.add(onQuote);
             return () => quoteListeners.delete(onQuote);
           }, [sideRef, flushPendingQuote]);
 
           React.useEffect(() => {
-            if (sideRef) flushPendingQuote();
+            if (sideRef?.sessionId) flushPendingQuote(sideRef.sessionId);
           }, [sideRef, flushPendingQuote]);
 
           React.useEffect(() => {
@@ -445,25 +511,37 @@ window.__ModuleLoader__.load({
               try {
                 const listSnap = ctx.sessions.list.getSnapshot();
                 let sideId = getStoredSideSession(mainSessionId);
-                if (sideId && !listSnap.byId[sideId]) {
+                if (sideId && (!isMarginaliaId(sideId) || (listSnap.phase === 'ready' && !listSnap.byId[sideId]))) {
                   sideId = null;
                 }
-                if (!sideId) {
-                  const mainSummary = listSnap.byId[mainSessionId];
-                  if (mainSummary && !mainSummary.blank && typeof ctx.remote?.session?.fork === 'function') {
-                    const forked = await ctx.remote.session.fork({ sessionId: mainSessionId });
-                    sideId = forked?.sessionId;
-                  } else if (typeof ctx.remote?.session?.create === 'function') {
-                    const created = await ctx.remote.session.create({
-                      cwd: mainSummary?.cwd,
-                    });
-                    sideId = created?.sessionId;
+
+                if (sideId) {
+                  // Re-link stored side session to mainSessionId after Host/page reload.
+                  await fetch('/api/marginalia/link', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sideSessionId: sideId, mainSessionId }),
+                    signal: ac.signal,
+                  }).catch(() => {});
+                } else {
+                  const res = await fetch('/api/marginalia/session', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mainSessionId }),
+                    signal: ac.signal,
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  if (!res.ok || !data?.sessionId) {
+                    throw new Error(data?.error || 'Failed to create side session');
                   }
-                  if (sideId) {
-                    setStoredSideSession(mainSessionId, sideId);
-                  }
+                  sideId = data.sessionId;
+                  setStoredSideSession(mainSessionId, sideId);
                 }
+
                 if (!sideId || ac.signal.aborted) return;
+                activeSideByMain.set(mainSessionId, sideId);
 
                 activeRef = ctx.sessions.retain(
                   { kind: 'session', sessionId: sideId },
@@ -563,6 +641,17 @@ window.__ModuleLoader__.load({
               label: () => t('header.tooltip'),
             },
             HeaderTrigger,
+          ),
+        );
+
+        ctx.slots.inject('conversation.input.dock', () =>
+          ctx.slots.register(
+            {
+              name: 'conversation.input.dock',
+              id: 'marginalia-input-collector',
+              order: 99,
+            },
+            InputActionsCollector,
           ),
         );
 
