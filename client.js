@@ -614,8 +614,13 @@ window.__ModuleLoader__.load({
                 if (!sideId || ac.signal.aborted) return;
                 activeSideByMain.set(mainSessionId, sideId);
 
+                if (!ctx.sessions.list.getSnapshot().byId[sideId] && typeof ctx.sessions.refresh === 'function') {
+                  await ctx.sessions.refresh();
+                }
+                if (ac.signal.aborted) return;
+
                 activeRef = ctx.sessions.retain(
-                  { kind: 'session', sessionId: sideId },
+                  sideId,
                   { source: 'sidebarChat', signal: ac.signal },
                 );
                 setSideRef(activeRef);
