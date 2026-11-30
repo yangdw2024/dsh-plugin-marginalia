@@ -445,6 +445,77 @@ window.__ModuleLoader__.load({
           );
         }
 
+        function FixedChatConversationView(props) {
+          return props.renderSlot('conversation.session', { view: 'chat' });
+        }
+
+        function MarginaliaConversationPanel(props) {
+          const session = props.useSession((v) => v);
+          const conversation = props.useConversation((v) => v);
+          const active =
+            (conversation && conversation.activeTargets && conversation.activeTargets.size > 0) ||
+            (session && !session.blank && !session.awaitingFirstTurn) ||
+            Boolean(session && session.running);
+          const shellPhase = active
+            ? 'active'
+            : session && session.promptAttempted
+              ? 'engaging'
+              : 'blank';
+          const summaryBlank = props.useSessions((state) =>
+            props.sessionId ? state.byId[props.sessionId]?.blank : undefined,
+          );
+          const settling =
+            shellPhase === 'blank' &&
+            session &&
+            session.openState === 'loading' &&
+            summaryBlank !== true;
+          const phase = settling ? 'settling' : 'active';
+          return props.renderFactorySlot(
+            'conversation.content',
+            { variant: 'embedded', phase, hero: false },
+            { slots: { views: FixedChatConversationView } },
+          );
+        }
+
+        class MarginaliaErrorBoundary extends React.Component {
+          constructor(props) {
+            super(props);
+            this.state = { error: null };
+          }
+          static getDerivedStateFromError(error) {
+            return { error };
+          }
+          componentDidCatch(error) {
+            console.error('[dsh-plugin-marginalia] panel render error:', error);
+          }
+          render() {
+            if (this.state.error) {
+              const msg =
+                this.state.error instanceof Error
+                  ? this.state.error.message
+                  : String(this.state.error);
+              return h(
+                'div',
+                { className: 'mg-state mg-state-error' },
+                h('div', null, (this.props.prefix || '') + msg),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'mg-native-btn',
+                    onClick: () => {
+                      this.setState({ error: null });
+                      this.props.onRetry?.();
+                    },
+                  },
+                  this.props.retryLabel || 'Retry',
+                ),
+              );
+            }
+            return this.props.children;
+          }
+        }
+
         function MarginaliaBody(props) {
           const mainSessionId = props?.sessionId;
           const SessionProvider = props?.SessionProvider;
@@ -611,9 +682,18 @@ window.__ModuleLoader__.load({
                   )
                 : sideRef && SessionProvider && typeof renderSlot === 'function'
                   ? h(
-                      SessionProvider,
-                      { session: sideRef },
-                      renderSlot('sidebar.chat.conversation', {}),
+                      MarginaliaErrorBoundary,
+                      {
+                        key: sideRef.sessionId,
+                        prefix: t('error.prefix'),
+                        retryLabel: t('retry'),
+                        onRetry: handleNewSideChat,
+                      },
+                      h(
+                        SessionProvider,
+                        { session: sideRef },
+                        renderSlot('marginalia.chat.conversation', {}),
+                      ),
                     )
                   : h('div', { className: 'mg-state' }, t('loading')),
             ),
@@ -626,9 +706,18 @@ window.__ModuleLoader__.load({
               name: 'sidebar.right.pane.tab',
               key: PLUGIN_ID,
               locale: 'marginalia',
-              children: { 'sidebar.chat.conversation': { kind: 'single', scope: 'session' } },
+              children: { 'marginalia.chat.conversation': { kind: 'single', scope: 'session' } },
             },
             MarginaliaBody,
+          ),
+        );
+
+        ctx.slots.inject('marginalia.chat.conversation', () =>
+          ctx.slots.register(
+            {
+              name: 'marginalia.chat.conversation',
+            },
+            MarginaliaConversationPanel,
           ),
         );
 
