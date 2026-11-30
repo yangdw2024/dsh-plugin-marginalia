@@ -16,6 +16,7 @@ export const inject = [
   'systemPrompt',
 ];
 
+const PLUGIN_VERSION = '0.4.4';
 const MAX_CONTEXT_MESSAGES = 24;
 const MAX_CONTEXT_CHARS = 24000;
 
@@ -283,7 +284,7 @@ export function apply(ctx) {
           sideSession.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
         }
 
-        return Response.json({ sessionId: sideId });
+        return Response.json({ sessionId: sideId, hostVersion: PLUGIN_VERSION });
       },
     });
 
@@ -309,7 +310,7 @@ export function apply(ctx) {
         if (liveAgent) {
           attachContextToAgent(liveAgent);
         }
-        return Response.json({ ok: true });
+        return Response.json({ ok: true, hostVersion: PLUGIN_VERSION });
       },
     });
 

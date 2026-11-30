@@ -5,8 +5,9 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const PLUGIN_ID = 'dsh-plugin-marginalia';
+    const CLIENT_VERSION = '0.4.4';
     const TAB_KIND = 'marginalia';
-    const SIDE_SESSION_PREFIX = 'dsh.marginalia.side.v2.';
+    const SIDE_SESSION_PREFIX = 'dsh.marginalia.side.v3.';
 
     const en = {
       'tab.title': 'Side Chat',
@@ -19,6 +20,7 @@ window.__ModuleLoader__.load({
       'newChat': 'New side chat',
       'loading': 'Starting side chat…',
       'error.prefix': 'Unable to start side chat: ',
+      'error.restartRequired': 'Plugin updated to v0.4.4. Please restart DSH once to activate the new Host backend.',
       'retry': 'Retry',
     };
 
@@ -33,6 +35,7 @@ window.__ModuleLoader__.load({
       'newChat': '新旁注对话',
       'loading': '正在开启旁注对话…',
       'error.prefix': '无法开启旁注对话：',
+      'error.restartRequired': '插件已更新到 v0.4.4，当前主进程仍在运行旧版后端，请重启一次 DSH 后即可正常使用。',
       'retry': '重试',
     };
 
@@ -588,13 +591,17 @@ window.__ModuleLoader__.load({
 
                 if (sideId) {
                   // Re-link stored side session to mainSessionId after Host/page reload.
-                  await fetch('/api/marginalia/link', {
+                  const linkRes = await fetch('/api/marginalia/link', {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ sideSessionId: sideId, mainSessionId }),
                     signal: ac.signal,
-                  }).catch(() => {});
+                  }).catch(() => null);
+                  const linkData = linkRes ? await linkRes.json().catch(() => ({})) : {};
+                  if (linkRes && linkRes.ok && linkData?.hostVersion !== CLIENT_VERSION) {
+                    throw new Error(t('error.restartRequired'));
+                  }
                 } else {
                   const res = await fetch('/api/marginalia/session', {
                     method: 'POST',
@@ -606,6 +613,9 @@ window.__ModuleLoader__.load({
                   const data = await res.json().catch(() => ({}));
                   if (!res.ok || !data?.sessionId) {
                     throw new Error(data?.error || 'Failed to create side session');
+                  }
+                  if (data.hostVersion !== CLIENT_VERSION) {
+                    throw new Error(t('error.restartRequired'));
                   }
                   sideId = data.sessionId;
                   setStoredSideSession(mainSessionId, sideId);
