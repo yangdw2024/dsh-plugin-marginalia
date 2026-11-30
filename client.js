@@ -966,9 +966,10 @@ window.__ModuleLoader__.load({
 
         function MarginaliaBody(props) {
           const sessionId = props?.sessionId;
-          const sessionStatus =
-            typeof props?.useSessionStatus === 'function' ? props.useSessionStatus() : undefined;
-          const isMainRunning = Boolean(sessionStatus?.running);
+          const isMainRunning =
+            typeof props?.useSessionStatus === 'function'
+              ? Boolean(props.useSessionStatus((s) => Boolean(s?.running)))
+              : false;
 
           const [, setLocaleTick] = React.useState(0);
           React.useEffect(() => ctx.locale.subscribe(() => setLocaleTick((v) => v + 1)), []);
