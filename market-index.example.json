@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "title": {
+    "en": "Community DSH Plugins",
+    "zh": "DSH 社区插件索引"
+  },
+  "description": {
+    "en": "Example DSH plugin market index entry for Marginalia.",
+    "zh": "旁注问 (Marginalia) 的 DSH 插件市场索引示例。"
+  },
+  "plugins": [
+    {
+      "name": "dsh-plugin-marginalia",
+      "title": {
+        "en": "Marginalia",
+        "zh": "旁注问 (Marginalia)"
+      },
+      "description": {
+        "en": "Ask side-channel questions about the active conversation from the right sidebar without interrupting the main thread, or send prompts directly to the main chat.",
+        "zh": "在右侧边栏中随时向主对话提问：支持旁注提问（不打断主对话）与直发主对话。"
+      },
+      "keywords": [
+        "sidebar",
+        "qa",
+        "marginalia",
+        "deepseek-harness"
+      ],
+      "license": "MIT",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796027318000,
+          "engines": {
+            "dsh": ">=0.2.0"
+          },
+          "source": {
+            "kind": "npm",
+            "package": "dsh-plugin-marginalia",
+            "version": "0.1.0"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+- insert:
+    - id: marginalia
+      name: dsh-plugin-marginalia
+      config: {}
