@@ -1,12 +1,12 @@
 {
   "version": 1,
   "title": {
-    "en": "Community DSH Plugins",
-    "zh": "DSH 社区插件索引"
+    "en": "Marginalia DSH Plugin",
+    "zh": "旁注问 (Marginalia) DSH 插件"
   },
   "description": {
-    "en": "Example DSH plugin market index entry for Marginalia.",
-    "zh": "旁注问 (Marginalia) 的 DSH 插件市场索引示例。"
+    "en": "DSH plugin market index for Marginalia (dsh-plugin-marginalia).",
+    "zh": "旁注问 (Marginalia) 的 DSH 插件市场索引。"
   },
   "plugins": [
     {
@@ -19,6 +19,13 @@
         "en": "Ask side-channel questions about the active conversation from the right sidebar without interrupting the main thread, or send prompts directly to the main chat.",
         "zh": "在右侧边栏中随时向主对话提问：支持旁注提问（不打断主对话）与直发主对话。"
       },
+      "author": "yangdw2024",
+      "homepage": "https://github.com/yangdw2024/dsh-plugin-marginalia#readme",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/yangdw2024/dsh-plugin-marginalia.git"
+      },
+      "icon": "https://raw.githubusercontent.com/yangdw2024/dsh-plugin-marginalia/main/icon.svg",
       "keywords": [
         "sidebar",
         "qa",
