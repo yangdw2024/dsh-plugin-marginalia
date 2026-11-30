@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Marginalia",
-    "description": "Ask side-channel questions about the active conversation from the right sidebar without interrupting or cluttering the main thread, or send a prompt directly to the main chat. Open Marginalia from the header utility button in any session or from the right sidebar's Guide tab. Side-Ask queries use the session's current model and recent conversation context via the local Host; disabling the plugin removes the sidebar tab, header button, and local endpoint."
+    "description": "Open a full native side conversation in the right sidebar without polluting the left workspace list. Click the Marginalia icon in the session header or open it from the right sidebar's Guide tab. Side chats dynamically receive the active main conversation's live context and support text-selection quotes, file/image uploads, / skills, @ mentions, and model/permission switching. Disabling the plugin removes the sidebar entry, header button, and local context endpoints."
   }
 }

@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const PLUGIN_ID = 'dsh-plugin-marginalia';
-    const CLIENT_VERSION = '0.4.4';
+    const CLIENT_VERSION = '0.4.5';
     const TAB_KIND = 'marginalia';
     const SIDE_SESSION_PREFIX = 'dsh.marginalia.side.v3.';
 
@@ -599,7 +599,7 @@ window.__ModuleLoader__.load({
                     signal: ac.signal,
                   }).catch(() => null);
                   const linkData = linkRes ? await linkRes.json().catch(() => ({})) : {};
-                  if (linkRes && linkRes.ok && linkData?.hostVersion !== CLIENT_VERSION) {
+                  if (linkRes && linkRes.ok && !String(linkData?.hostVersion || '').startsWith('0.4.')) {
                     throw new Error(t('error.restartRequired'));
                   }
                 } else {
@@ -614,7 +614,7 @@ window.__ModuleLoader__.load({
                   if (!res.ok || !data?.sessionId) {
                     throw new Error(data?.error || 'Failed to create side session');
                   }
-                  if (data.hostVersion !== CLIENT_VERSION) {
+                  if (!String(data.hostVersion || '').startsWith('0.4.')) {
                     throw new Error(t('error.restartRequired'));
                   }
                   sideId = data.sessionId;

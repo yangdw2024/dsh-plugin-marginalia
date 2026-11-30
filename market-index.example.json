@@ -1,49 +1,58 @@
 {
-  "version": 1,
+  "format": 1,
   "title": {
     "en": "Marginalia DSH Plugin",
-    "zh": "旁注问 (Marginalia) DSH 插件"
+    "zh": "旁注对话 (Marginalia) DSH 插件"
   },
   "description": {
-    "en": "DSH plugin market index for Marginalia (dsh-plugin-marginalia).",
-    "zh": "旁注问 (Marginalia) 的 DSH 插件市场索引。"
+    "en": "DSH plugin market index (format 1) for Marginalia (dsh-plugin-marginalia).",
+    "zh": "旁注对话 (Marginalia) 的 DSH 插件市场索引（format 1）。"
+  },
+  "metadata": {
+    "categories": {
+      "productivity": {
+        "title": {
+          "en": "Productivity",
+          "zh": "效率工具"
+        }
+      }
+    }
   },
   "plugins": [
     {
       "name": "dsh-plugin-marginalia",
       "title": {
         "en": "Marginalia",
-        "zh": "旁注问 (Marginalia)"
+        "zh": "旁注对话 (Marginalia)"
       },
       "description": {
-        "en": "Ask side-channel questions about the active conversation from the right sidebar without interrupting the main thread, or send prompts directly to the main chat.",
-        "zh": "在右侧边栏中随时向主对话提问：支持旁注提问（不打断主对话）与直发主对话。"
+        "en": "Open a full native side conversation in the right sidebar without polluting the left workspace list. Dynamically syncs live main-conversation context and supports text-selection quotes, file/image uploads, / skills, @ mentions, and model/permission switching.",
+        "zh": "在右侧边栏开启原生级独立侧边对话（不污染左侧栏）：实时同步主对话上下文，支持划词引用、+ 上传文件/图片、/ 技能、@ 引用以及模型与权限切换。"
       },
+      "icon": "https://raw.githubusercontent.com/yangdw2024/dsh-plugin-marginalia/main/icon.svg",
       "author": "yangdw2024",
       "homepage": "https://github.com/yangdw2024/dsh-plugin-marginalia#readme",
       "repository": {
-        "type": "git",
         "url": "https://github.com/yangdw2024/dsh-plugin-marginalia.git"
       },
-      "icon": "https://raw.githubusercontent.com/yangdw2024/dsh-plugin-marginalia/main/icon.svg",
-      "keywords": [
-        "sidebar",
-        "qa",
-        "marginalia",
-        "deepseek-harness"
-      ],
-      "license": "MIT",
+      "metadata": {
+        "category": "productivity",
+        "keywords": [
+          "sidebar",
+          "qa",
+          "marginalia",
+          "deepseek-harness"
+        ]
+      },
       "versions": [
         {
-          "version": "0.4.4",
-          "publishTimestamp": 1796043000000,
+          "version": "0.4.5",
+          "publishTimestamp": 1764501000,
           "engines": {
             "dsh": ">=0.2.0"
           },
           "source": {
-            "kind": "npm",
-            "package": "dsh-plugin-marginalia",
-            "version": "0.4.4"
+            "type": "npm"
           }
         }
       ]

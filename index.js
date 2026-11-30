@@ -16,7 +16,7 @@ export const inject = [
   'systemPrompt',
 ];
 
-const PLUGIN_VERSION = '0.4.4';
+const PLUGIN_VERSION = '0.4.5';
 const MAX_CONTEXT_MESSAGES = 24;
 const MAX_CONTEXT_CHARS = 24000;
 

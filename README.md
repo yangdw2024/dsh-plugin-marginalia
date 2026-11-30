@@ -1,32 +1,31 @@
 # Marginalia (`dsh-plugin-marginalia`)
 
-**旁注问 · Marginalia** — A DeepSeek Harness (DSH) right-sidebar plugin for asking side-channel questions about your active conversation or sending prompts directly to the main chat.
+**旁注对话 · Marginalia** — A DeepSeek Harness (DSH) right-sidebar plugin that embeds a full native side-channel conversation synced with your active main thread, without cluttering the left workspace sidebar.
 
 ## Features
 
-- **Right-Sidebar Entry & Header Quick-Launch**: Adds a **Marginalia** entry to the right sidebar's Guide tab and a one-click icon button in the session header utilities bar (`conversation.session.header.utilities`).
-- **Side-Ask Mode (旁注提问)**: Ask follow-up or clarifying questions using the active session's recent conversation context and model via a local Host SSE endpoint (`/api/marginalia/ask`), without interrupting or cluttering the main conversation thread.
-- **Direct Main-Chat Mode (直发主对话)**: Switch to **To Main Chat** (or click **Send to main** on any message) to queue or steer a prompt directly into the main session.
-- **Persistent Per-Session Thread**: Side-Ask history is saved per session in `localStorage`, with copy, clear, stop-streaming, and light/dark theme support using native `--dsw-alias-*` tokens.
+- **Right-Sidebar & Header Quick-Launch**: Open **Marginalia / 旁注对话** from the session header utility icon (`conversation.session.header.utilities`) or from the right sidebar's Guide tab (`sidebar.right.pane.tab`).
+- **100% Native DSH Composer & Chat**: Runs a dedicated DSH session inside the right sidebar with full support for `+` file/image uploads, `/` skills & commands, `@` mentions, permission presets, model & reasoning effort selection, tool calls, and streaming Markdown.
+- **Zero Left-Sidebar Pollution**: Side sessions use isolated `marginalia-*` identifiers without attaching to any workspace and are filtered from the left sidebar tree.
+- **Live Main-Context Sync**: Dynamically injects the latest main-conversation transcript into the side session's runtime prompt context on every turn.
+- **Text-Selection Floating Bar**: Select any text in the main conversation to pop up **Add to chat / 添加到对话** or **Ask in side chat / 在侧边聊天中提问**, inserting native quote chips (`insertQuote`) into the target composer.
 
 ## Installation
 
-### From Local Directory (Development)
-In DSH Web/Desktop: **Plugins** → **Add plugin** → select the `dsh-plugin-marginalia` directory.
+### 1. From DSH Plugin Manager (npm)
+Install `dsh-plugin-marginalia` in DSH **Plugins** → **Add plugin**, or via a DSH Plugin Market index.
 
-### From npm / DSH Plugin Market
-```bash
-npm install dsh-plugin-marginalia
+### 2. From DSH Plugin Market (Discover)
+Add the format-1 market index URL in DSH **Plugins** → **Discover** → **Indexes**:
 ```
-Or install via a DSH Plugin Market index that lists `dsh-plugin-marginalia`.
+https://raw.githubusercontent.com/yangdw2024/dsh-plugin-marginalia/main/market-index.example.json
+```
 
-## Publishing to Marketplaces
+### 3. From Local Checkout
+In DSH **Plugins** → **Add plugin** → choose the `dsh-plugin-marginalia` directory, then restart DSH to load the Host endpoint (`index.js`).
 
-1. **npm Registry**:
-   ```bash
-   cd dsh-plugin-marginalia
-   npm publish --access public
-   ```
-2. **GitHub + DSH Plugin Market Index**:
-   - Push this directory to a public GitHub repository.
-   - Add the entry from `market-index.example.json` (with your repository URL, commit hash, and npm version) to any `dsh-plugin-market-index` v1 JSON feed.
+## Links
+
+- **npm**: https://www.npmjs.com/package/dsh-plugin-marginalia
+- **GitHub**: https://github.com/yangdw2024/dsh-plugin-marginalia
+- **DSH Market Index (Format 1)**: `market-index.example.json`
