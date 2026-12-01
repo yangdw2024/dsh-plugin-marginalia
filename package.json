@@ -49,5 +49,8 @@
         "@deepseek-ai/dsh-api-session-controller"
       ]
     }
+  },
+  "scripts": {
+    "test": "node --test tests/manifest.test.mjs"
   }
 }
