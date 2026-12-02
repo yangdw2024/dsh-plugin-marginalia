@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
       'newChat': 'New side chat',
       'loading': 'Starting side chat…',
       'error.prefix': 'Unable to start side chat: ',
-      'error.restartRequired': 'Plugin updated to v0.4.4. Please restart DSH once to activate the new Host backend.',
+      'error.restartRequired': 'Plugin updated to v0.4.5. Please restart DSH once to activate the new Host backend.',
       'retry': 'Retry',
     };
 
@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
       'newChat': '新旁注对话',
       'loading': '正在开启旁注对话…',
       'error.prefix': '无法开启旁注对话：',
-      'error.restartRequired': '插件已更新到 v0.4.4，当前主进程仍在运行旧版后端，请重启一次 DSH 后即可正常使用。',
+      'error.restartRequired': '插件已更新到 v0.4.5，当前主进程仍在运行旧版后端，请重启一次 DSH 后即可正常使用。',
       'retry': '重试',
     };
 
@@ -234,6 +234,24 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'sessions'],
       apply(ctx) {
+        const missingHostApis = [];
+        if (typeof ctx?.effect !== 'function') missingHostApis.push('ctx.effect');
+        if (typeof ctx?.locale?.register !== 'function' || typeof ctx?.locale?.bind !== 'function') {
+          missingHostApis.push('ctx.locale');
+        }
+        if (typeof ctx?.sidebarRightTabs?.register !== 'function') {
+          missingHostApis.push('ctx.sidebarRightTabs');
+        }
+        if (typeof ctx?.slots?.inject !== 'function' || typeof ctx?.slots?.register !== 'function') {
+          missingHostApis.push('ctx.slots');
+        }
+        if (missingHostApis.length > 0) {
+          console.warn(
+            `[${PLUGIN_ID}@${CLIENT_VERSION}] Skipping activation due to incompatible DSH host APIs (missing: ${missingHostApis.join(', ')})`,
+          );
+          return;
+        }
+
         ctx.effect(() => ctx.locale.register('marginalia', { en, zh }), 'marginalia: locale');
         const t = ctx.locale.bind('marginalia');
 
