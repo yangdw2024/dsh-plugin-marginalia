@@ -11,12 +11,11 @@ export const inject = [
   'connection',
   'sessions',
   'agents',
-  'agentDefaultModel',
   'sessionController',
   'systemPrompt',
 ];
 
-const PLUGIN_VERSION = '0.4.6';
+const PLUGIN_VERSION = '0.4.7';
 const MAX_CONTEXT_MESSAGES = 24;
 const MAX_CONTEXT_CHARS = 24000;
 
@@ -82,6 +81,30 @@ function formatColdRecordsTranscript(records) {
     joined = '…(earlier messages omitted)…\n\n' + joined.slice(-MAX_CONTEXT_CHARS);
   }
   return joined;
+}
+
+function hasTurnStart(session) {
+  if (!session || typeof session.seq !== 'number' || typeof session.eventAt !== 'function') {
+    return false;
+  }
+  for (let seq = session.seq - 1; seq >= 0; seq -= 1) {
+    const ev = session.eventAt(seq);
+    if (ev?.type === 'turn/start') return true;
+  }
+  return false;
+}
+
+function readLatestEventField(session, eventType, field) {
+  if (!session || typeof session.seq !== 'number' || typeof session.eventAt !== 'function') {
+    return undefined;
+  }
+  for (let seq = session.seq - 1; seq >= 0; seq -= 1) {
+    const ev = session.eventAt(seq);
+    if (ev?.type === eventType && ev.data?.[field] !== undefined) {
+      return ev.data[field];
+    }
+  }
+  return undefined;
 }
 
 export function apply(ctx) {
@@ -193,6 +216,11 @@ export function apply(ctx) {
           // Ignore teardown error.
         }
       }
+      const linkedMain = sideToMain.get(agent.id);
+      sideToMain.delete(agent.id);
+      if (linkedMain && !Array.from(sideToMain.values()).includes(linkedMain)) {
+        cachedTranscripts.delete(linkedMain);
+      }
     });
     return () => {
       offCreated();
@@ -205,6 +233,8 @@ export function apply(ctx) {
         }
       }
       contextDisposers.clear();
+      sideToMain.clear();
+      cachedTranscripts.clear();
     };
   }, 'dsh-plugin-marginalia: context-sections');
 
@@ -246,32 +276,50 @@ export function apply(ctx) {
           attachContextToAgent(liveAgent);
         }
 
-        // Inherit current model and approval policy from the main session when available.
+        // Inherit current model, approval policy, and sandbox mode from the main session when available
+        // without mutating global agentDefaultModel or injecting synthetic user messages.
         if (mainSessionId) {
           const mainAgent = ctx.agents.get(mainSessionId);
           const mainModel = mainAgent?.model?.current?.();
-          if (mainModel?.provider && mainModel?.model) {
+          if (mainModel?.provider && mainModel?.model && liveAgent) {
             try {
-              await ctx.sessionController.selectModel({
-                sessionId: sideId,
+              const nextModel = {
                 provider: mainModel.provider,
                 model: mainModel.model,
                 ...(mainModel.reasoningEffort ? { reasoningEffort: mainModel.reasoningEffort } : {}),
-              });
+              };
+              if (typeof liveAgent.model?.select === 'function') {
+                liveAgent.model.select(nextModel);
+              } else if (typeof ctx.agents?.selectForNextRequest === 'function') {
+                ctx.agents.selectForNextRequest(liveAgent, nextModel);
+              }
             } catch {
               // Best-effort model sync.
             }
           }
           const mainSession = ctx.sessions.get(mainSessionId);
-          const approval = ctx.get('approval');
-          if (mainSession && liveAgent && approval?.overrideOf && approval?.setPolicy) {
+          const approval = ctx.get?.('approval');
+          if (mainSession && sideSession) {
             try {
-              const policy = approval.overrideOf(mainSession);
+              const policy =
+                approval?.overrideOf?.(mainSession) ??
+                readLatestEventField(mainSession, 'approval/policy', 'policy');
               if (policy !== undefined) {
-                approval.setPolicy(liveAgent, policy);
+                sideSession.append('approval/policy', { policy });
               }
             } catch {
               // Best-effort policy sync.
+            }
+            try {
+              const sandboxPolicy = ctx.get?.('sandboxPolicy');
+              const sandboxMode =
+                sandboxPolicy?.overrideOf?.(mainSession) ??
+                readLatestEventField(mainSession, 'sandbox/mode', 'mode');
+              if (sandboxMode !== undefined) {
+                sideSession.append('sandbox/mode', { mode: sandboxMode });
+              }
+            } catch {
+              // Best-effort sandbox sync.
             }
           }
         }
@@ -279,7 +327,7 @@ export function apply(ctx) {
         // Seed one empty completed turn so the session is non-blank (keeps the
         // embedded sidebar composer active even without a workspace attachment)
         // without injecting any synthetic messages into the LLM history.
-        if (sideSession && sideSession.seq === 0) {
+        if (sideSession && !hasTurnStart(sideSession)) {
           sideSession.append('turn/start', { turn: 1 });
           sideSession.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
         }
@@ -301,8 +349,8 @@ export function apply(ctx) {
         }
         const sideSessionId = typeof body?.sideSessionId === 'string' ? body.sideSessionId.trim() : '';
         const mainSessionId = typeof body?.mainSessionId === 'string' ? body.mainSessionId.trim() : '';
-        if (!sideSessionId || !mainSessionId) {
-          return Response.json({ ok: false }, { status: 400 });
+        if (!sideSessionId || !mainSessionId || !sideSessionId.startsWith('marginalia-')) {
+          return Response.json({ ok: false, error: 'Invalid sideSessionId or mainSessionId' }, { status: 400 });
         }
         sideToMain.set(sideSessionId, mainSessionId);
         await warmColdTranscript(mainSessionId, request.signal);

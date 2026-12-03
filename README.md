@@ -6,7 +6,7 @@
 
 - **Right-Sidebar & Header Quick-Launch**: Open **Marginalia / 旁注对话** from the session header utility icon (`conversation.session.header.utilities`) or from the right sidebar's Guide tab (`sidebar.right.pane.tab`).
 - **100% Native DSH Composer & Chat**: Runs a dedicated DSH session inside the right sidebar with full support for `+` file/image uploads, `/` skills & commands, `@` mentions, permission presets, model & reasoning effort selection, tool calls, and streaming Markdown.
-- **Zero Left-Sidebar Pollution**: Side sessions use isolated `marginalia-*` identifiers without attaching to any workspace and are filtered from the left sidebar tree.
+- **Zero Left-Sidebar Pollution**: Side sessions use isolated `marginalia-*` identifiers without attaching to any workspace and are hidden from the left sidebar tree while the plugin is active. (Note: persisted `marginalia-*` session logs remain on disk; if you disable or uninstall the plugin, any previously created `marginalia-*` sessions will become visible in the standard session list.)
 - **Live Main-Context Sync**: Dynamically injects the latest main-conversation transcript into the side session's runtime prompt context on every turn.
 - **Text-Selection Floating Bar**: Select any text in the main conversation to pop up **Add to chat / 添加到对话** or **Ask in side chat / 在侧边聊天中提问**, inserting native quote chips (`insertQuote`) into the target composer.
 

@@ -50,3 +50,142 @@ test("client.js gracefully skips activation instead of crashing when DSH host AP
   assert.doesNotThrow(() => plugin.apply({}));
   assert.ok(warnings.some((w) => w.includes("incompatible DSH host APIs")));
 });
+
+test("client.js retains side sessions with facets.conversation=true and does not swallow link errors", () => {
+  const clientCode = fs.readFileSync(path.join(root, "client.js"), "utf8");
+  assert.match(clientCode, /facets:\s*\{\s*conversation:\s*true\s*\}/);
+  assert.equal(clientCode.includes(").catch(() => null)"), false);
+});
+
+test("index.js inherits model, approval, and sandbox without selectModel/setPolicy and seeds turn even when seq > 0", async () => {
+  const hostMod = await import("../index.js");
+  assert.equal(hostMod.inject.includes("agentDefaultModel"), false);
+
+  const routes = new Map();
+  const createdSessions = new Map();
+  let selectModelCalled = false;
+  let setPolicyCalled = false;
+  let liveModelSelected = null;
+
+  const makeSession = (id, events = []) => {
+    const list = [...events];
+    return {
+      id,
+      header: { cwd: process.cwd() },
+      get seq() {
+        return list.length;
+      },
+      eventAt(i) {
+        return list[i];
+      },
+      append(type, data) {
+        list.push({ type, data });
+      },
+      deriveMessages() {
+        return [];
+      },
+      events: list,
+    };
+  };
+
+  const mainSession = makeSession("main-1");
+  const mainAgent = {
+    id: "main-1",
+    model: { current: () => ({ provider: "deepseek", model: "deepseek-chat", reasoningEffort: "high" }) },
+  };
+  const liveAgents = new Map([["main-1", mainAgent]]);
+
+  const fakeCtx = {
+    sessions: {
+      get: (id) => (id === "main-1" ? mainSession : createdSessions.get(id)),
+    },
+    agents: {
+      list: () => [...liveAgents.values()],
+      get: (id) => liveAgents.get(id),
+    },
+    sessionController: {
+      async create({ sessionId }) {
+        const s = makeSession(sessionId);
+        createdSessions.set(sessionId, s);
+        liveAgents.set(sessionId, {
+          id: sessionId,
+          ctx: { systemPrompt: { context: () => () => {} } },
+          model: {
+            select(m) {
+              liveModelSelected = m;
+            },
+          },
+        });
+      },
+      async selectModel() {
+        selectModelCalled = true;
+      },
+    },
+    connection: {
+      fetch: {
+        register(spec) {
+          routes.set(spec.path, spec);
+          return () => routes.delete(spec.path);
+        },
+      },
+    },
+    get(name) {
+      if (name === "approval") {
+        return {
+          overrideOf: () => "never",
+          setPolicy: () => {
+            setPolicyCalled = true;
+          },
+        };
+      }
+      if (name === "sandboxPolicy") {
+        return {
+          overrideOf: () => "read-only",
+        };
+      }
+      return undefined;
+    },
+    on() {
+      return () => {};
+    },
+    effect(fn) {
+      fn();
+    },
+  };
+
+  hostMod.apply(fakeCtx);
+
+  const createRoute = routes.get("/api/marginalia/session");
+  assert.ok(createRoute);
+  const res = await createRoute.fetch(
+    new Request("http://localhost/api/marginalia/session", {
+      method: "POST",
+      body: JSON.stringify({ mainSessionId: "main-1" }),
+    }),
+  );
+  const data = await res.json();
+  assert.ok(data.sessionId.startsWith("marginalia-"));
+  assert.equal(selectModelCalled, false);
+  assert.equal(setPolicyCalled, false);
+  assert.deepEqual(liveModelSelected, {
+    provider: "deepseek",
+    model: "deepseek-chat",
+    reasoningEffort: "high",
+  });
+
+  const sideSession = createdSessions.get(data.sessionId);
+  const types = sideSession.events.map((e) => e.type);
+  assert.deepEqual(types, ["approval/policy", "sandbox/mode", "turn/start", "turn/end"]);
+  assert.equal(sideSession.events[0].data.policy, "never");
+  assert.equal(sideSession.events[1].data.mode, "read-only");
+
+  // /api/marginalia/link validates marginalia- prefix
+  const linkRoute = routes.get("/api/marginalia/link");
+  const badLink = await linkRoute.fetch(
+    new Request("http://localhost/api/marginalia/link", {
+      method: "POST",
+      body: JSON.stringify({ sideSessionId: "other-123", mainSessionId: "main-1" }),
+    }),
+  );
+  assert.equal(badLink.status, 400);
+});

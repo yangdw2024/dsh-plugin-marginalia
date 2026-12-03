@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const PLUGIN_ID = 'dsh-plugin-marginalia';
-    const CLIENT_VERSION = '0.4.6';
+    const CLIENT_VERSION = '0.4.7';
     const TAB_KIND = 'marginalia';
     const SIDE_SESSION_PREFIX = 'dsh.marginalia.side.v3.';
 
@@ -20,7 +20,8 @@ window.__ModuleLoader__.load({
       'newChat': 'New side chat',
       'loading': 'Starting side chat…',
       'error.prefix': 'Unable to start side chat: ',
-      'error.restartRequired': 'Plugin updated to v0.4.6. Please restart DSH once to activate the new Host backend.',
+      'error.linkFailed': 'Failed to link side chat to main conversation. Please retry or restart DSH.',
+      'error.restartRequired': 'Plugin updated to v0.4.7. Please restart DSH once to activate the new Host backend.',
       'retry': 'Retry',
     };
 
@@ -35,7 +36,8 @@ window.__ModuleLoader__.load({
       'newChat': '新旁注对话',
       'loading': '正在开启旁注对话…',
       'error.prefix': '无法开启旁注对话：',
-      'error.restartRequired': '插件已更新到 v0.4.6，当前主进程仍在运行旧版后端，请重启一次 DSH 后即可正常使用。',
+      'error.linkFailed': '无法将旁注对话同步至主对话后端，请重试或重启一次 DSH。',
+      'error.restartRequired': '插件已更新到 v0.4.7，当前主进程仍在运行旧版后端，请重启一次 DSH 后即可正常使用。',
       'retry': '重试',
     };
 
@@ -388,14 +390,31 @@ window.__ModuleLoader__.load({
               setSel({ text, left, top, mainSessionId });
             };
 
-            const onMouseUp = () => window.setTimeout(updateSelection, 10);
-            const onKeyUp = () => window.setTimeout(updateSelection, 10);
+            let selTimer = null;
+            const scheduleUpdate = () => {
+              if (selTimer !== null) {
+                window.clearTimeout(selTimer);
+              }
+              selTimer = window.setTimeout(() => {
+                selTimer = null;
+                updateSelection();
+              }, 10);
+            };
+            const onMouseUp = () => scheduleUpdate();
+            const onKeyUp = (e) => {
+              if (e?.isComposing || e?.keyCode === 229) return;
+              scheduleUpdate();
+            };
             const onScroll = () => setSel(null);
 
             document.addEventListener('mouseup', onMouseUp);
             document.addEventListener('keyup', onKeyUp);
             window.addEventListener('scroll', onScroll, true);
             return () => {
+              if (selTimer !== null) {
+                window.clearTimeout(selTimer);
+                selTimer = null;
+              }
               document.removeEventListener('mouseup', onMouseUp);
               document.removeEventListener('keyup', onKeyUp);
               window.removeEventListener('scroll', onScroll, true);
@@ -549,13 +568,28 @@ window.__ModuleLoader__.load({
           const [errorMsg, setErrorMsg] = React.useState('');
           const [retryNonce, setRetryNonce] = React.useState(0);
           const rootRef = React.useRef(null);
+          const quoteTimerRef = React.useRef(null);
+
+          React.useEffect(() => {
+            return () => {
+              if (quoteTimerRef.current !== null) {
+                window.clearTimeout(quoteTimerRef.current);
+                quoteTimerRef.current = null;
+              }
+            };
+          }, [mainSessionId]);
 
           const flushPendingQuote = React.useCallback((sideId) => {
             if (!pendingQuote || !sideId) return;
             if (pendingTargetMainId && mainSessionId && pendingTargetMainId !== mainSessionId) return;
             const text = pendingQuote;
             let attempts = 0;
+            if (quoteTimerRef.current !== null) {
+              window.clearTimeout(quoteTimerRef.current);
+              quoteTimerRef.current = null;
+            }
             const tryInsert = () => {
+              quoteTimerRef.current = null;
               const actions = inputActionsBySession.get(sideId);
               if (actions && typeof actions.insertQuote === 'function') {
                 if (actions.insertQuote(text)) {
@@ -574,10 +608,10 @@ window.__ModuleLoader__.load({
                 return;
               }
               if (++attempts < 25) {
-                window.setTimeout(tryInsert, 60);
+                quoteTimerRef.current = window.setTimeout(tryInsert, 60);
               }
             };
-            window.setTimeout(tryInsert, 30);
+            quoteTimerRef.current = window.setTimeout(tryInsert, 30);
           }, [mainSessionId]);
 
           React.useEffect(() => {
@@ -615,9 +649,12 @@ window.__ModuleLoader__.load({
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ sideSessionId: sideId, mainSessionId }),
                     signal: ac.signal,
-                  }).catch(() => null);
-                  const linkData = linkRes ? await linkRes.json().catch(() => ({})) : {};
-                  if (linkRes && linkRes.ok && !String(linkData?.hostVersion || '').startsWith('0.4.')) {
+                  });
+                  const linkData = await linkRes.json().catch(() => ({}));
+                  if (!linkRes.ok) {
+                    throw new Error(linkData?.error || t('error.linkFailed'));
+                  }
+                  if (!String(linkData?.hostVersion || '').startsWith('0.4.')) {
                     throw new Error(t('error.restartRequired'));
                   }
                 } else {
@@ -649,7 +686,7 @@ window.__ModuleLoader__.load({
 
                 activeRef = ctx.sessions.retain(
                   sideId,
-                  { source: 'sidebarChat', signal: ac.signal },
+                  { source: 'sidebarChat', facets: { conversation: true }, signal: ac.signal },
                 );
                 setSideRef(activeRef);
               } catch (err) {
