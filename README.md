@@ -1,5 +1,7 @@
 # Marginalia (`dsh-plugin-marginalia`)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24932701.svg)](https://doi.org/10.5281/zenodo.24932701)
+
 **旁注对话 · Marginalia** — A DeepSeek Harness (DSH) right-sidebar plugin that embeds a full native side-channel conversation synced with your active main thread, without cluttering the left workspace sidebar.
 
 ## Features
