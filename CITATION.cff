@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software in your research, please cite it as below."
+type: software
+title: "dsh-plugin-marginalia"
+version: "0.4.7"
+date-released: "2026-12-07"
+license: "MIT"
+repository-code: "https://github.com/yangdw2024/dsh-plugin-marginalia"
+url: "https://github.com/yangdw2024/dsh-plugin-marginalia"
+authors:
+  - family-names: "Yang"
+    given-names: "dw"
+    orcid: "https://orcid.org/0009-0006-6247-4924"
+abstract: "Marginalia: Right-sidebar side-channel Q&A plugin for DeepSeek Harness (DSH)"
+keywords:
+  - "ai-agent"
+  - "deepseek-harness"
+  - "dsh-plugin"
+  - "javascript"
+  - "sidebar"
