@@ -189,3 +189,35 @@ test("index.js inherits model, approval, and sandbox without selectModel/setPoli
   );
   assert.equal(badLink.status, 400);
 });
+
+test("v0.4.8 regressions: version sync across all manifests, circular marginalia-* rejection (400), and cross-site/relay rejection (403)", async () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const cff = fs.readFileSync(path.join(root, "CITATION.cff"), "utf8");
+  const mkt = JSON.parse(fs.readFileSync(path.join(root, "market-index.example.json"), "utf8"));
+  const cli = fs.readFileSync(path.join(root, "client.js"), "utf8");
+  const idx = fs.readFileSync(path.join(root, "index.js"), "utf8");
+  assert.match(cff, new RegExp(`version:\\s*"${pkg.version.replace(/\./g, "\\.")}"`));
+  assert.equal(mkt.plugins[0].versions[0].version, pkg.version);
+  assert.ok(cli.includes(`CLIENT_VERSION = '${pkg.version}'`));
+  assert.ok(idx.includes(`PLUGIN_VERSION = '${pkg.version}'`));
+
+  const hostMod = await import("../index.js");
+  const routes = new Map();
+  hostMod.apply({
+    sessions: { get: () => null },
+    agents: { list: () => [], get: () => null },
+    sessionController: { async create() {} },
+    connection: { fetch: { register(s) { routes.set(s.path, s); return () => {}; } } },
+    get: () => undefined,
+    on: () => () => {},
+    effect(fn) { fn(); },
+  });
+  const createR = routes.get("/api/marginalia/session");
+  const linkR = routes.get("/api/marginalia/link");
+  const circ1 = await createR.fetch(new Request("http://localhost/api/marginalia/session", { method: "POST", body: JSON.stringify({ mainSessionId: "marginalia-abc" }) }));
+  assert.equal(circ1.status, 400);
+  const circ2 = await linkR.fetch(new Request("http://localhost/api/marginalia/link", { method: "POST", body: JSON.stringify({ sideSessionId: "marginalia-1", mainSessionId: "marginalia-1" }) }));
+  assert.equal(circ2.status, 400);
+  const relay = await createR.fetch(new Request("http://localhost/api/marginalia/session", { method: "POST", headers: { "x-dsh-via": "relay" }, body: JSON.stringify({ mainSessionId: "main-1" }) }));
+  assert.equal(relay.status, 403);
+});

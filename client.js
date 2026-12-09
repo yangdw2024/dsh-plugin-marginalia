@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const PLUGIN_ID = 'dsh-plugin-marginalia';
-    const CLIENT_VERSION = '0.4.7';
+    const CLIENT_VERSION = '0.4.8';
     const TAB_KIND = 'marginalia';
     const SIDE_SESSION_PREFIX = 'dsh.marginalia.side.v3.';
 
@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
       'loading': 'Starting side chat…',
       'error.prefix': 'Unable to start side chat: ',
       'error.linkFailed': 'Failed to link side chat to main conversation. Please retry or restart DSH.',
-      'error.restartRequired': 'Plugin updated to v0.4.7. Please restart DSH once to activate the new Host backend.',
+      'error.restartRequired': 'Plugin updated to v0.4.8. Please restart DSH once to activate the new Host backend.',
       'retry': 'Retry',
     };
 
@@ -37,7 +37,7 @@ window.__ModuleLoader__.load({
       'loading': '正在开启旁注对话…',
       'error.prefix': '无法开启旁注对话：',
       'error.linkFailed': '无法将旁注对话同步至主对话后端，请重试或重启一次 DSH。',
-      'error.restartRequired': '插件已更新到 v0.4.7，当前主进程仍在运行旧版后端，请重启一次 DSH 后即可正常使用。',
+      'error.restartRequired': '插件已更新到 v0.4.8，当前主进程仍在运行旧版后端，请重启一次 DSH 后即可正常使用。',
       'retry': '重试',
     };
 

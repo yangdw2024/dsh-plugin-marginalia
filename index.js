@@ -15,7 +15,15 @@ export const inject = [
   'systemPrompt',
 ];
 
-const PLUGIN_VERSION = '0.4.7';
+const PLUGIN_VERSION = '0.4.8';
+
+function isCrossSiteOrRelayed(request) {
+  const h = request?.headers;
+  if (!h || typeof h.get !== 'function') return false;
+  if (h.get('x-dsh-via') || h.get('x-dsh-instance')) return true;
+  if (String(h.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') return true;
+  return false;
+}
 const MAX_CONTEXT_MESSAGES = 24;
 const MAX_CONTEXT_CHARS = 24000;
 
@@ -251,7 +259,13 @@ export function apply(ctx) {
           return Response.json({ error: 'Invalid JSON request body' }, { status: 400 });
         }
 
+        if (isCrossSiteOrRelayed(request)) {
+          return Response.json({ error: 'Forbidden: local host session only' }, { status: 403 });
+        }
         const mainSessionId = typeof body?.mainSessionId === 'string' ? body.mainSessionId.trim() : '';
+        if (mainSessionId.startsWith('marginalia-')) {
+          return Response.json({ error: 'Cannot attach side session to another Marginalia session' }, { status: 400 });
+        }
         const cwd = await resolveMainCwd(mainSessionId, request.signal);
         await warmColdTranscript(mainSessionId, request.signal);
         const sideId = `marginalia-${randomUUID()}`;
@@ -349,7 +363,10 @@ export function apply(ctx) {
         }
         const sideSessionId = typeof body?.sideSessionId === 'string' ? body.sideSessionId.trim() : '';
         const mainSessionId = typeof body?.mainSessionId === 'string' ? body.mainSessionId.trim() : '';
-        if (!sideSessionId || !mainSessionId || !sideSessionId.startsWith('marginalia-')) {
+        if (isCrossSiteOrRelayed(request)) {
+          return Response.json({ ok: false, error: 'Forbidden: local host session only' }, { status: 403 });
+        }
+        if (!sideSessionId || !mainSessionId || !sideSessionId.startsWith('marginalia-') || mainSessionId.startsWith('marginalia-')) {
           return Response.json({ ok: false, error: 'Invalid sideSessionId or mainSessionId' }, { status: 400 });
         }
         sideToMain.set(sideSessionId, mainSessionId);
