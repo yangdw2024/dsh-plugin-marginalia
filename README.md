@@ -1,6 +1,7 @@
 # Marginalia (`dsh-plugin-marginalia`)
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24932701.svg)](https://doi.org/10.5281/zenodo.24932701)
+[![Release](https://img.shields.io/github/v/release/yangdw2024/dsh-plugin-marginalia?style=flat-square&color=2563eb&label=Release)](https://github.com/yangdw2024/dsh-plugin-marginalia/releases) [![CI](https://img.shields.io/github/actions/workflow/status/yangdw2024/dsh-plugin-marginalia/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/yangdw2024/dsh-plugin-marginalia/actions/workflows/ci.yml) [![Website](https://img.shields.io/badge/Website-Live_Portal-2563eb?style=flat-square&logo=githubpages&logoColor=white)](https://yangdw2024.github.io/dsh-plugin-marginalia/) [![License](https://img.shields.io/github/license/yangdw2024/dsh-plugin-marginalia?style=flat-square)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows_%7C_macOS_%7C_Linux-475569?style=flat-square)](https://yangdw2024.github.io/dsh-plugin-marginalia/)
 
 **旁注对话 · Marginalia** — A DeepSeek Harness (DSH) right-sidebar plugin that embeds a full native side-channel conversation synced with your active main thread, without cluttering the left workspace sidebar.
 
@@ -31,3 +32,10 @@ In DSH **Plugins** → **Add plugin** → choose the `dsh-plugin-marginalia` dir
 - **npm**: https://www.npmjs.com/package/dsh-plugin-marginalia
 - **GitHub**: https://github.com/yangdw2024/dsh-plugin-marginalia
 - **DSH Market Index (Format 1)**: `market-index.example.json`
+
+---
+
+## Governance & Resources
+
+- **Interactive Website**: [https://yangdw2024.github.io/dsh-plugin-marginalia/](https://yangdw2024.github.io/dsh-plugin-marginalia/)
+- **Trust & Policies**: [Security Policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
